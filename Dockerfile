@@ -99,6 +99,9 @@ COPY --from=builder --link /etc/apt/sources.list.d/postgres.list /etc/apt/source
 
 ARG PG_VERSION=18
 ARG ENVIRONMENT=deployment
+# Remove unused Canonical Pebble binary and state directory inherited from
+# Rockcraft-built ubuntu:26.04 to avoid recurring Go stdlib CVEs and the
+# world-writable /var/lib/pebble/default directory.
 # hadolint ignore=SC2086
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -110,7 +113,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
             gosu \
             tini \
             $EXTRAS \
-    && rm -f /usr/bin/pebble \
+    && rm -rf /usr/bin/pebble /var/lib/pebble \
     && mkdir /app \
     && chown ubuntu:ubuntu /app
 
