@@ -110,6 +110,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
             gosu \
             tini \
             $EXTRAS \
+    && rm -f /usr/bin/pebble \
     && mkdir /app \
     && chown ubuntu:ubuntu /app
 
