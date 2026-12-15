@@ -5,7 +5,6 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
-import logging
 import math
 from datetime import UTC, datetime
 from typing import cast
@@ -27,8 +26,6 @@ if TYPE_CHECKING:
     from odc.geo.geom import Geometry
 
     from datacube_ows.ows_configuration import OWSNamedLayer
-
-_LOG: logging.Logger = logging.getLogger(__name__)
 
 
 def jsonise_bbox(bbox: odc.geo.geom.BoundingBox) -> dict[str, float]:
