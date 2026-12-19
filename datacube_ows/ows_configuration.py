@@ -1266,6 +1266,7 @@ class OWSNamedLayer(OWSExtensibleConfigEntry, OWSLayer):
         try:
             self._ranges = self.ows_index().get_ranges(self)
             if self._ranges is None:
+                self.bboxes = {}
                 return False
         # pylint: disable=broad-except
         except Exception as e:
