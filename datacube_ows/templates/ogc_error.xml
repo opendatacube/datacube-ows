@@ -19,7 +19,7 @@ xsi:schemaLocation="http://www.opengis.net/ogc {{ schema_url }}">
   {% if traceback %}
     <ServiceException>
         {% for t in traceback %}
-        <![CDATA[ {{ t|safe }} ]]>
+            {{ t }}
         {% endfor %}
     </ServiceException>
   {% endif %}
