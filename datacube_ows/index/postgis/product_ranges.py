@@ -14,6 +14,7 @@ from odc.geo.crs import CRS
 from sqlalchemy import text
 
 from datacube_ows.index.api import CoordRange, LayerExtent, LayerSignature
+from datacube_ows.index.sql import reset_empty_range_entry
 from datacube_ows.utils import get_driver_name, get_sqlconn
 
 TYPE_CHECKING = False
@@ -87,6 +88,9 @@ def create_range_entry(
             AND   lr2.layer = :template_id"""),
                 {"layer_id": layer.name, "template_id": template},
             )
+        elif meta.datasets == 0:
+            click.echo(f"Layer {layer.name} has no datasets.")
+            reset_empty_range_entry(conn, layer.name, meta)
         else:
             prodids = [p.id for p in layer.products]
 
@@ -135,8 +139,10 @@ def create_range_entry(
                     {"prodids": prodids},
                 )
                 for result in results:
-                    if result is not None:
+                    if result is not None and result[0] is not None:
                         for dat_ran in result[0]:
+                            if dat_ran is None or dat_ran.lower is None:
+                                continue
                             dates.add(
                                 dat_ran.lower
                                 if layer.time_resolution.is_subday()
@@ -165,6 +171,8 @@ def create_range_entry(
 
             all_bboxes = build_bboxes(layer)
             if not all_bboxes:
+                reset_empty_range_entry(conn, layer.name, meta)
+                txn.commit()
                 return
 
             conn.execute(
@@ -224,7 +232,8 @@ def extent_for_layer(layer: OWSNamedLayer, crs: CRS) -> odc.geo.Geometry | None:
     ext = None
     for product in layer.products:
         prod_extent = layer.dc.index.products.spatial_extent(product, crs)
-        ext = prod_extent if ext is None else ext | prod_extent
+        if prod_extent is not None:
+            ext = prod_extent if ext is None else ext | prod_extent
     return ext
 
 
