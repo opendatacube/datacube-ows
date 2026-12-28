@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import importlib.resources
 import re
+from datetime import UTC, datetime
 
 import click
 import sqlalchemy
+from sqlalchemy import Column, DateTime, MetaData, Numeric, String, Table, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import ProgrammingError
 
 from datacube_ows.index.api import InsufficientDbPrivileges
@@ -19,6 +22,46 @@ TYPE_CHECKING = False
 if TYPE_CHECKING:
     import datacube.index
     from datacube import Datacube
+
+    from datacube_ows.index.api import LayerSignature
+
+_ows_meta = MetaData()
+layer_ranges = Table(
+    "layer_ranges",
+    _ows_meta,
+    Column("layer", String(255), primary_key=True, nullable=False),
+    Column("lat_min", Numeric, nullable=False),
+    Column("lat_max", Numeric, nullable=False),
+    Column("lon_min", Numeric, nullable=False),
+    Column("lon_max", Numeric, nullable=False),
+    Column("dates", JSONB, nullable=False),
+    Column("bboxes", JSONB, nullable=False),
+    Column("meta", JSONB, nullable=False),
+    Column("last_updated", DateTime(timezone=False), nullable=False),
+    schema="ows",
+)
+
+
+def reset_empty_range_entry(
+    conn: sqlalchemy.Connection,
+    layer_name: str,
+    meta: LayerSignature,
+) -> None:
+    """Reset a layer's range entry to an empty state."""
+    conn.execute(
+        update(layer_ranges)
+        .where(layer_ranges.c.layer == layer_name)
+        .values(
+            dates=[],
+            bboxes={},
+            lat_min=0,
+            lat_max=0,
+            lon_min=0,
+            lon_max=0,
+            meta=meta.as_json(),
+            last_updated=datetime.now(tz=UTC),
+        )
+    )
 
 
 def run_sql(dc: Datacube, path: str, **params: str) -> bool:
