@@ -147,6 +147,9 @@ def get_map(cfg: OWSConfig, args: dict[str, str]) -> FlaskResponse:
                     ],
                 }
                 qprof["datasets"].append(query_res)
+        if n_datasets == 0:
+            qprof["write_action"] = "No datasets: Write Empty"
+            raise EmptyResponse()
         if stacker.resource_limited and not params.layer.low_res_product_names:
             qprof.start_event("extent-in-query")
             extent = stacker.extent(crs=params.crs)
@@ -163,9 +166,6 @@ def get_map(cfg: OWSConfig, args: dict[str, str]) -> FlaskResponse:
                 params.layer,
             )
             qprof.end_event("write")
-        elif n_datasets == 0:
-            qprof["write_action"] = "No datasets: Write Empty"
-            raise EmptyResponse()
         else:
             if stacker.resource_limited:
                 qprof.start_event("count-summary-datasets")

@@ -5,12 +5,15 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import datetime
+from io import BytesIO
 from typing import override
 from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
+from odc.geo.geobox import GeoBox
 from odc.geo.geom import polygon
+from PIL import Image
 from xarray import Dataset
 
 import datacube_ows.data
@@ -18,6 +21,7 @@ import datacube_ows.feature_info
 from datacube_ows.feature_info import get_s3_browser_uris
 from datacube_ows.loading import DataStacker, ProductBandQuery
 from datacube_ows.ogc_exceptions import WMSException
+from datacube_ows.resource_limits import ResourceLimited
 from tests.test_styles import product_layer  # noqa: F401
 
 
@@ -335,3 +339,33 @@ def test_create_nodata(dummy_raw_calc_data) -> None:
     assert "Cannot add default flag data as there is no non-flag data available" in str(
         e.value
     )
+
+
+def test_get_map_resource_limited_no_datasets(monkeypatch) -> None:
+    # The postgis driver raises an AssertionError when asked for the extent of
+    # no datasets in a CRS that has no spatial index. See issue #1774.
+    params = MagicMock()
+    params.times = [datetime.date(2024, 1, 1)]
+    params.ows_stats = False
+    params.geobox = GeoBox.from_bbox(
+        (0, 0, 1000, 1000), crs="EPSG:3857", shape=(16, 16)
+    )
+    params.layer.low_res_product_names = []
+    params.layer.resource_limits.check_wms.side_effect = ResourceLimited(
+        ["zoomed out too far"]
+    )
+    params.layer.resource_limits.wms_cache_rules.cache_headers.return_value = {}
+    stacker = MagicMock()
+    stacker.n_datasets.return_value = 0
+    stacker.extent.side_effect = AssertionError
+    monkeypatch.setattr(
+        datacube_ows.data, "GetMapParameters", MagicMock(return_value=params)
+    )
+    monkeypatch.setattr(
+        datacube_ows.data, "DataStacker", MagicMock(return_value=stacker)
+    )
+
+    body, status, _ = datacube_ows.data.get_map(MagicMock(), {})
+
+    assert status == 200
+    assert not np.array(Image.open(BytesIO(body)).convert("RGBA"))[..., 3].any()
